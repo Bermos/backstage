@@ -316,8 +316,13 @@ export class I18nextTranslationApi implements TranslationApi {
   #language: string;
   #jsxInterpolator: JsxInterpolator;
 
-  /** Keep track of which refs we have registered default resources for */
-  #registeredRefs = new Set<string>();
+  /**
+   * Keep track of which refs we have registered default resources for. This
+   * tracks ref instances rather than IDs, since an app can end up with
+   * multiple copies of the same ref, for example through duplicate package
+   * versions, and each copy may declare different default messages.
+   */
+  #registeredRefs = new WeakSet<InternalTranslationRef>();
   /** Notify observers when language changes */
   #languageChangeListeners = new Set<() => void>();
 
@@ -420,10 +425,10 @@ export class I18nextTranslationApi implements TranslationApi {
   }
 
   #registerDefaults(internalRef: InternalTranslationRef): void {
-    if (this.#registeredRefs.has(internalRef.id)) {
+    if (this.#registeredRefs.has(internalRef)) {
       return;
     }
-    this.#registeredRefs.add(internalRef.id);
+    this.#registeredRefs.add(internalRef);
 
     const defaultMessages = internalRef.getDefaultMessages();
     this.#i18n.addResourceBundle(

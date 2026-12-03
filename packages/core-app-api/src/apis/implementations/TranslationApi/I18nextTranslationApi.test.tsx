@@ -184,6 +184,36 @@ describe('I18nextTranslationApi', () => {
     expect(snapshot.t('foo')).toBe('Föö');
   });
 
+  it('should include default messages from every ref instance that shares an id', () => {
+    // This happens when an app ends up with duplicate versions of a plugin
+    // package, where the newer copy has added messages to the same ref
+    const oldRef = createTranslationRef({
+      id: 'duplicated',
+      messages: { title: 'Old Title' },
+    });
+    const newRef = createTranslationRef({
+      id: 'duplicated',
+      messages: { title: 'New Title', subtitle: 'Subtitle' },
+    });
+
+    const translationApi = I18nextTranslationApi.create({
+      languageApi: AppLanguageSelector.create(),
+      resources: [
+        createTranslationMessages({
+          ref: newRef,
+          messages: { title: 'App Title' },
+        }),
+      ],
+    });
+
+    const oldSnapshot = assertReady(translationApi.getTranslation(oldRef));
+    expect(oldSnapshot.t('title')).toBe('App Title');
+
+    const newSnapshot = assertReady(translationApi.getTranslation(newRef));
+    expect(newSnapshot.t('title')).toBe('App Title');
+    expect(newSnapshot.t('subtitle')).toBe('Subtitle');
+  });
+
   it('should create an instance with message overrides', () => {
     const languageApi = AppLanguageSelector.create();
     const translationApi = I18nextTranslationApi.create({
