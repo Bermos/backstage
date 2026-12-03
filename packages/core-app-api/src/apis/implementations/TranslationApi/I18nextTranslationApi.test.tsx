@@ -206,8 +206,11 @@ describe('I18nextTranslationApi', () => {
       ],
     });
 
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
     const oldSnapshot = assertReady(translationApi.getTranslation(oldRef));
     expect(oldSnapshot.t('title')).toBe('App Title');
+    expect(warn).not.toHaveBeenCalled();
 
     const newSnapshot = assertReady(translationApi.getTranslation(newRef));
     expect(newSnapshot.t('title')).toBe('App Title');
@@ -215,6 +218,17 @@ describe('I18nextTranslationApi', () => {
     expect(
       assertReady(translationApi.getTranslation(oldRef)).t('appOnly'),
     ).toBe('App Only');
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "Multiple translation refs with the ID 'duplicated' are in use",
+      ),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/conflicting defaults.*: title$/),
+    );
+    warn.mockRestore();
   });
 
   it('should create an instance with message overrides', () => {

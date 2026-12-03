@@ -323,6 +323,8 @@ export class I18nextTranslationApi implements TranslationApi {
    * versions, and each copy may declare different default messages.
    */
   #registeredRefs = new WeakSet<InternalTranslationRef>();
+  /** Default messages registered so far for each ref ID, used to detect conflicts */
+  #registeredDefaults = new Map<string, Record<string, string>>();
   /** Notify observers when language changes */
   #languageChangeListeners = new Set<() => void>();
 
@@ -431,6 +433,7 @@ export class I18nextTranslationApi implements TranslationApi {
     this.#registeredRefs.add(internalRef);
 
     const defaultMessages = internalRef.getDefaultMessages();
+    this.#warnOnDuplicateId(internalRef.id, defaultMessages);
     this.#i18n.addResourceBundle(
       DEFAULT_LANGUAGE,
       internalRef.id,
@@ -443,5 +446,27 @@ export class I18nextTranslationApi implements TranslationApi {
     if (defaultResource) {
       this.#loader.addTranslationResource(defaultResource);
     }
+  }
+
+  #warnOnDuplicateId(id: string, defaultMessages: Record<string, string>) {
+    const existing = this.#registeredDefaults.get(id);
+    if (!existing) {
+      this.#registeredDefaults.set(id, { ...defaultMessages });
+      return;
+    }
+
+    const conflicts = Object.keys(defaultMessages).filter(
+      key => key in existing && existing[key] !== defaultMessages[key],
+    );
+    this.#registeredDefaults.set(id, { ...defaultMessages, ...existing });
+
+    let message = `Multiple translation refs with the ID '${id}' are in use, their default messages will be merged. This usually means that an app or plugin reuses the ID of another translation ref, or that there are duplicate versions of a package installed.`;
+    if (conflicts.length > 0) {
+      message += ` The following messages have conflicting defaults, and the text of the ref that was used first takes precedence: ${conflicts.join(
+        ', ',
+      )}`;
+    }
+    // eslint-disable-next-line no-console
+    console.warn(message);
   }
 }
